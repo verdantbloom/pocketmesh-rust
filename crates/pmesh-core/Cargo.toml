@@ -1,0 +1,20 @@
+[package]
+name = "pmesh-core"
+description = "Mesh modelling without a browser: document, editing, modifiers, files"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+glam.workspace = true
+serde_json.workspace = true
+slotmap.workspace = true
+
+[dev-dependencies]
+proptest.workspace = true

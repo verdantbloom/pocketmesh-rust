@@ -159,7 +159,7 @@
     const c = await h2c(document.documentElement, {
       x: scrollX, y: scrollY, width: w, height: h, windowWidth: w, windowHeight: h,
       scale: Math.min(2, window.devicePixelRatio || 1, 1170 / w), logging: false, backgroundColor: backdrop(),
-      ignoreElements: el => el.classList && (el.classList.contains("fbi-btn") || el.classList.contains("fbi-sheet")),
+      ignoreElements: el => el.localName === "noscript" || (el.classList && (el.classList.contains("fbi-btn") || el.classList.contains("fbi-sheet"))),
       onclone: doc => tidyClone(doc).catch(e => console.warn("feedback picture:", e)),
     });
     let q = 0.85, url;

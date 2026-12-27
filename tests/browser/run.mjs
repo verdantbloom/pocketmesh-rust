@@ -471,10 +471,20 @@ async function testChrome(url, folder) {
     console.log('Chrome: orbit, pan, zoom and fit passed');
 
     // On a phone the panels go below the view.
-    await c.send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 2, mobile: true });
-    // Emulated, the new pixel ratio reaches the page with the next screenshot.
-    await c.send('Page.captureScreenshot', { format: 'png' });
+    const phone = { width: 390, height: 844, deviceScaleFactor: 1, mobile: true };
+    await c.send('Emulation.setDeviceMetricsOverride', phone);
     await c.when('the narrow layout', (s) => s.places.viewport[2] === 390);
+    // A frame that is still due would hide a missing one.
+    await sleep(1000);
+    // Then only the pixel ratio changes, as by zooming the page. Not both at once: emulated, the size of the
+    // canvas is reported without the ratio. The page notices the ratio when Chrome next draws.
+    await c.send('Emulation.setDeviceMetricsOverride', { ...phone, deviceScaleFactor: 2 });
+    await until('the finer canvas', async () => {
+      await c.send('Page.captureScreenshot', { format: 'png' });
+      return (await c.run('document.getElementById("app").width')) === 780;
+    });
+    await sleep(250);
+    assert.equal((await c.state()).places.viewport[2], 390);
     // A blank page compresses to a few kilobytes.
     const { data } = await c.send('Page.captureScreenshot', { format: 'png' });
     assert.ok(data.length > 30_000, 'the page is blank after a change of the pixel ratio');

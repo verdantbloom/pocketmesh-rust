@@ -374,3 +374,15 @@ Licences below are from the GitHub API unless stated. [S]
 10. All phone-FFI costs (buffer copies, size, build machines).
 11. BSL-1.0 and MPL-2.0 compatibility readings are not legal advice.
 12. FB_ngon_encoding rule; it is not used.
+
+## 12. Measured in M0 (2026-12-27)
+
+- Size of the release build: 3 524 540 bytes of wasm, 1 117 737 with brotli (quality 11).
+- Settles items 3, 4 and 6 of section 11: eframe builds with glow only, headless Chrome 158 gives a WebGL2
+  context with SwiftShader, and all 90 packages in the build offer a permissive licence.
+- Khronos glTF validator (npm `gltf-validator`): no errors, warnings or infos for the five GLB files that the
+  browser test exports.
+- eframe 0.38.1 leaves the canvas blank after a change of the pixel ratio: its handler sets the size of the
+  canvas, which clears it, and does not draw. `web.rs` watches the canvas and draws again.
+- The loader that trunk writes into the page breaks a content security policy without `'unsafe-inline'`.
+  `pattern_script` in `Trunk.toml` replaces it with `start.js`.

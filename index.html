@@ -7,8 +7,15 @@
     <link rel="icon" href="data:," />
     <link data-trunk rel="rust" href="crates/pmesh-app/Cargo.toml" data-wasm-opt="s" data-integrity="none" />
     <link data-trunk rel="copy-file" href="licences.html" />
+    <link data-trunk rel="copy-file" href="feedback-setup.js" />
+    <link data-trunk rel="copy-dir" href="feedback" />
     <link data-trunk rel="copy-file" href="start.js" />
+    <script defer src="./feedback/feedback.js" data-app="pocketmesh-rust" data-button="off"></script>
+    <script defer src="./feedback-setup.js"></script>
     <style>
+      :root {
+        --fbi-main: #1f5fa8;
+      }
       html,
       body {
         margin: 0;

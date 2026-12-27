@@ -75,6 +75,8 @@ pub struct App<P> {
     shown: Option<(State, Palette)>,
     cache: Cache,
     pub(crate) dialog: Option<Dialog>,
+    /// Leaves the document name out, for the picture in a feedback report.
+    pub names_hidden: bool,
     /// Where things were drawn in the last frame, for tests.
     pub(crate) places: BTreeMap<String, Rect>,
 }
@@ -96,6 +98,7 @@ impl<P: Platform> App<P> {
             shown: None,
             cache: Cache::default(),
             dialog: None,
+            names_hidden: false,
             places: BTreeMap::new(),
         };
         app.open(doc);
@@ -552,6 +555,18 @@ impl<P: Platform> App<P> {
         pixel.iter().zip(palette(theme).background.to_array()).any(|(a, b)| a.abs_diff(b) > 4)
     }
 
+    /// What a feedback report says about the app, as JSON. Reports are public: no names, and nothing out of the
+    /// document but counts.
+    pub fn feedback_state(&self) -> String {
+        json!({
+            "renderer": "egui, WebGL2",
+            "objects": self.state.doc.objects().len(),
+            "triangles": self.display.corners.len() / 3,
+            "errors": self.display.issues.iter().map(|m| without_quotes(m)).collect::<Vec<_>>(),
+        })
+        .to_string()
+    }
+
     /// The state as JSON, for tests that drive the app from outside.
     pub fn snapshot(&self) -> String {
         let camera = &self.viewport.camera;
@@ -609,4 +624,14 @@ fn same_state(a: &State, b: &State) -> bool {
         && a.mode == b.mode
         && a.selection == b.selection
         && a.doc.is_same(&b.doc)
+}
+
+/// Messages quote names and pieces of the file, long ones cut short with dots. Leaves out everything from the first
+/// quote to the last, since a name may have quotes in it.
+pub(crate) fn without_quotes(message: &str) -> String {
+    let end = ["\"", "...", "…"].iter().filter_map(|&mark| Some(message.rfind(mark)? + mark.len())).max();
+    match (message.find('"'), end) {
+        (Some(start), Some(end)) if start < end => format!("{}\"…\"{}", &message[..start], &message[end..]),
+        _ => message.into(),
+    }
 }

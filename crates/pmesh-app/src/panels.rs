@@ -98,10 +98,18 @@ impl<P: Platform> App<P> {
                 if self.button(ui, strings::HELP) {
                     self.dialog = Some(Dialog::Help);
                 }
+                if self.button(ui, strings::FEEDBACK) && !self.platform.open_feedback() {
+                    self.notice(strings::NO_FEEDBACK, strings::RELOAD);
+                }
                 let name = self.state.doc.name();
-                let name = if name.is_empty() { strings::UNTITLED } else { name };
+                let name = match name {
+                    _ if self.names_hidden => "",
+                    "" => strings::UNTITLED,
+                    name => name,
+                };
                 // Takes the same space either way, so that nothing moves.
                 let label = ui.label(format!("{name}{}", if self.unsaved { "*" } else { " " }));
+                self.note("name", &label);
                 if self.unsaved {
                     label.on_hover_text(strings::UNSAVED);
                 }

@@ -55,9 +55,22 @@ under a permissive licence.
 trunk build --release
 ```
 
-The result is in `dist/`. It is static, talks to no server and works from any folder of any web server. The
+The result is in `dist/`. It is static and works from any folder of any web server. The
 browser needs WebGL2. To publish a build, use `tools/release.sh`, which also keeps the folder names of your
 machine out of it. The first build downloads wasm-bindgen and wasm-opt.
+
+## Feedback
+
+The Feedback button opens a form. Sending it posts to `/api/feedback` on the site the app came from, where
+feedback-intake turns it into a **public** GitHub issue in this repo. It contains the words, the chosen chip,
+a picture of the window unless that is unticked, the app version, renderer, number of objects and triangles,
+the error messages on the screen, the window size, page path, time and browser type. File and document names
+are kept out, as is everything the messages quote, and the document itself is not sent. The picture shows what
+is on the screen, object names included. Nothing is sent before Send is pressed. If the service is there but
+does not answer, the report waits in localStorage and goes later. On a host without the service the form says
+that it could not send, and everything else works.
+
+The form is in `feedback/`, an unchanged copy of the feedback-intake client; `feedback-setup.js` connects it.
 
 ## Layout
 

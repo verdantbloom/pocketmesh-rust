@@ -17,6 +17,8 @@ import { extname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { isDeepStrictEqual } from 'node:util';
 
+import { testFeedback } from './feedback.mjs';
+
 const ROOT = fileURLToPath(new URL('../..', import.meta.url));
 const FIXTURES = resolve(process.env.POCKETCAD_MESH_FIXTURES ?? join(ROOT, '../fixtures/mesh'));
 /** Page script: the bindings exist before the module behind them is ready, and fail until then. */
@@ -46,7 +48,7 @@ const fixtures = readdirSync(FIXTURES, { recursive: true, encoding: 'utf8' })
   });
 const fixture = (name) => fixtures.find((f) => f.name === name);
 
-/** The strictest policy the app is meant to run under. */
+/** The policy of the live site. */
 const POLICY = [
   "default-src 'self'",
   "script-src 'self' 'wasm-unsafe-eval'",
@@ -54,13 +56,39 @@ const POLICY = [
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data: blob:",
   "connect-src 'self'",
+  "object-src 'none'",
+  "base-uri 'none'",
+  "form-action 'none'",
+  "frame-ancestors 'none'",
 ].join('; ');
+
+/** Stands in for the feedback service: what it was sent, and what it answers. */
+const service = { reports: [], status: 200 };
+const FEEDBACK = {
+  app: 'pocketmesh-rust',
+  title: 'pocketmesh',
+  nameField: 'name',
+  triangles: 12,
+  count: 'objects',
+};
+/** A document whose name must not get out. */
+const PRIVATE = JSON.stringify({ ...JSON.parse(fixture('cube').pmesh), name: 'Secret plans' });
 
 /** Serves dist/ from a subfolder only, to prove that it does not depend on where it is. */
 function serve() {
-  const types = { '.html': 'text/html', '.js': 'text/javascript', '.wasm': 'application/wasm' };
+  const types = { '.html': 'text/html', '.js': 'text/javascript', '.wasm': 'application/wasm', '.css': 'text/css' };
   const server = createServer((request, response) => {
     const path = new URL(request.url, 'http://x').pathname;
+    if (request.method === 'POST' && path === '/api/feedback') {
+      const parts = [];
+      request.on('data', (part) => parts.push(part));
+      request.on('end', () => {
+        service.reports.push(JSON.parse(Buffer.concat(parts).toString()));
+        response.writeHead(service.status, { 'content-type': 'application/json' });
+        response.end(JSON.stringify({ ok: service.status === 200 }));
+      });
+      return;
+    }
     const file = path.startsWith('/some/folder/') ? path.slice('/some/folder/'.length) || 'index.html' : '';
     const full = join(ROOT, 'dist', file);
     if (!file || file.includes('..') || !existsSync(full)) {
@@ -306,6 +334,57 @@ async function validate(bytes, what) {
   return info;
 }
 
+/** The feedback form, on a page of its own. */
+async function testFeedbackInChrome(c, url, folder) {
+  await c.goto(`${url}?test`);
+  await c.when('a new document', (s) => s.document);
+  writeFileSync(join(folder, 'private-file.pmesh'), PRIVATE);
+  await c.open(join(folder, 'private-file.pmesh'));
+  await c.when('the private document', (s) => s.document.includes('Secret plans') && s.measures);
+  c.noComplaints();
+  const press = async (key, ctrl = false) => {
+    const event = { key, windowsVirtualKeyCode: key.toUpperCase().charCodeAt(0), modifiers: ctrl ? 2 : 0 };
+    await c.send('Input.dispatchKeyEvent', { type: ctrl ? 'rawKeyDown' : 'keyDown', ...event, text: ctrl ? undefined : key });
+    await c.send('Input.dispatchKeyEvent', { type: 'keyUp', ...event });
+    await sleep(30);
+  };
+  const browser = {
+    run: (expression) => c.run(expression),
+    click: (name) => c.click(name),
+    state: () => c.state(),
+    screenshot: async () => (await c.send('Page.captureScreenshot', { format: 'png' })).data,
+    downloads: c.downloads,
+    press,
+  };
+  await testFeedback('Chrome', browser, service, FEEDBACK);
+  // Chrome itself reports the two answers that were meant to fail, and calls reading the canvas slow.
+  c.complaints = c.complaints.filter((text) => !/status of (404|503)|GPU stall due to ReadPixels/.test(text));
+  c.noComplaints();
+
+  // On a phone the button and the form fit, with the notice and Send in sight.
+  await c.send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 1, mobile: false });
+  await c.when('the narrow layout', (s) => s.places.viewport[2] === 390);
+  const [x, , w] = (await c.state()).places.Feedback;
+  assert.ok(x >= 0 && x + w <= 390, 'the Feedback button is outside the window');
+  await c.click('Feedback');
+  const inside = `[...document.querySelectorAll('.fbi-notice, .fbi-go button')].map((e) => e.getBoundingClientRect())
+    .every((r) => r.top >= 0 && r.left >= 0 && r.bottom <= innerHeight && r.right <= innerWidth)`;
+  await until('the form', () => c.run(`document.querySelector('.fbi-check img') && ${inside}`));
+  if (process.env.SHOTS) writeFileSync(join(process.env.SHOTS, `${FEEDBACK.app}-form-phone-Chrome.png`), Buffer.from(await browser.screenshot(), 'base64'));
+  await c.send('Emulation.clearDeviceMetricsOverride');
+
+  // Without the files of the form the app works and says what is missing.
+  await c.send('Network.enable');
+  await c.send('Network.setBlockedURLs', { urls: ['*/feedback/*'] });
+  await c.goto(`${url}?test`);
+  await c.when('a new document', (s) => s.document && !s.document.includes('Secret plans'));
+  await c.click('Feedback');
+  await c.when('the explanation', (s) => s.dialog?.title === 'The feedback form did not load');
+  await c.send('Network.setBlockedURLs', { urls: [] });
+  c.complaints = c.complaints.filter((text) => !text.includes('ERR_BLOCKED_BY_CLIENT'));
+  c.noComplaints();
+}
+
 async function testChrome(url, folder) {
   const c = await Chrome.start(folder);
   try {
@@ -498,6 +577,10 @@ async function testChrome(url, folder) {
     await c.run('document.querySelector("#message a").click()');
     same((await c.downloaded('recovered.pmesh')).toString(), fixture('array-3').pmesh);
     console.log('Chrome: the document survives a crash');
+
+    c.complaints = [];
+    await c.send('Emulation.clearDeviceMetricsOverride');
+    await testFeedbackInChrome(c, url, folder);
   } finally {
     await c.stop();
   }
@@ -577,6 +660,40 @@ async function testFirefox(url) {
     }
     assert.equal(await run('return document.getElementById("message").textContent'), '');
     console.log(`Firefox: vertex 6 after G Z 5 Enter: ${position(s, 6)}`);
+
+    // The feedback form, after dropping in a document whose name must not get out.
+    const drop = (text) => {
+      const data = new DataTransfer();
+      data.items.add(new File([text], 'private-file.pmesh'));
+      document.getElementById('app').dispatchEvent(new DragEvent('drop', { dataTransfer: data, bubbles: true, cancelable: true }));
+    };
+    await call('POST', `${session}/url`, { url: `${url}?test` });
+    await until('a new document', state);
+    await run(`(${drop})(arguments[0])`, PRIVATE);
+    await until('the private document', async () => (await state()).document.includes('Secret plans'));
+    await sleep(300);
+    const act = (type, id, actions) => call('POST', `${session}/actions`, { actions: [{ type, id, actions }] });
+    const browser = {
+      run: (expression) => run(`return (0, eval)(arguments[0])`, expression),
+      state,
+      screenshot: () => call('GET', `${session}/screenshot`),
+      click: async (name) => {
+        const [x, y, w, h] = (await state()).places[name];
+        await act('pointer', 'mouse', [
+          { type: 'pointerMove', x: Math.round(x + w / 2), y: Math.round(y + h / 2) },
+          { type: 'pause', duration: 60 },
+          { type: 'pointerDown', button: 0 },
+          { type: 'pause', duration: 60 },
+          { type: 'pointerUp', button: 0 },
+        ]);
+      },
+      press: async (value, ctrl = false) => {
+        const keys = ctrl ? ['\uE009', value] : [value];
+        const down = keys.map((value) => ({ type: 'keyDown', value }));
+        await act('key', 'keyboard', [...down, ...down.toReversed().map((k) => ({ ...k, type: 'keyUp' }))]);
+      },
+    };
+    await testFeedback('Firefox', browser, service, FEEDBACK);
   } finally {
     if (session) await call('DELETE', session).catch(() => {});
     driver.kill();

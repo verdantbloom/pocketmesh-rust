@@ -1,0 +1,52 @@
+/* Feedback button and form (feedback.js loads this itself). Set --fbi-main / --fbi-accent on :root to match the site. */
+.fbi-btn { position:fixed; z-index:2147483000; box-sizing:border-box; width:52px; height:52px; margin:0; padding:0; border-radius:50%; border:2px solid #fff;
+  background:var(--fbi-main, #2f6b4f); color:#fff; opacity:.6; box-shadow:0 2px 8px rgba(0,0,0,.35); cursor:pointer;
+  display:grid; place-items:center; touch-action:none; -webkit-touch-callout:none; -webkit-user-select:none; user-select:none;
+  top:clamp(calc(80px + env(safe-area-inset-top)), calc(var(--y, .72) * 100%), calc(100% - 64px - env(safe-area-inset-bottom)));
+  left:calc(100% - 54px - env(safe-area-inset-right)); transition:left .2s ease-out, top .2s ease-out, opacity .2s; }
+.fbi-btn.left { left:calc(2px + env(safe-area-inset-left)); }
+.fbi-btn.drag { opacity:1; transition:none; transform:scale(1.12); }
+.fbi-btn:focus-visible { opacity:1; outline:3px solid var(--fbi-accent, #c8553d); outline-offset:2px; }
+.fbi-btn svg { width:28px; height:28px; pointer-events:none; }
+.fbi-btn.busy { opacity:1; }
+.fbi-btn.busy svg { animation:fbiBusy .8s ease-in-out infinite alternate; }
+@keyframes fbiBusy { to { transform:scale(.7); } }
+.fbi-btn[hidden] { display:none; }
+/* Docked in the page's header (dockBefore): covers nothing. Drag it out to float it. */
+.fbi-btn.docked { position:static; width:48px; height:48px; min-width:48px; opacity:1; box-shadow:none;
+  border:2px solid currentColor; background:transparent; color:inherit; transition:none; flex:none; }
+.fbi-btn.docked svg { width:24px; height:24px; }
+
+.fbi-sheet, .fbi-sheet * { box-sizing:border-box; }
+.fbi-sheet { position:fixed; left:0; right:0; top:0; height:100%; z-index:2147483001; display:flex; align-items:flex-start; justify-content:center;
+  overflow-y:auto; background:rgba(0,0,0,.45); padding:calc(20px + env(safe-area-inset-top)) 20px calc(20px + env(safe-area-inset-bottom)); }
+.fbi-sheet:focus { outline:none; }
+.fbi-box { color-scheme:light; width:100%; max-width:420px; margin:auto; padding:22px; border-radius:18px; background:#fff; color:#1d1d1b; text-align:left;
+  font:20px/1.4 -apple-system, "SF Pro Text", system-ui, sans-serif; }
+.fbi-box h2 { margin:0 0 12px; color:inherit; text-align:center; font-weight:700; font-size:25px; line-height:1.2; }
+.fbi-box p { margin:0 0 16px; white-space:pre-line; }
+.fbi-box textarea { display:block; width:100%; min-height:130px; padding:12px; border:2px solid var(--fbi-main, #2f6b4f); border-radius:12px;
+  background:#fff; color:#1d1d1b; font:inherit; resize:none; -webkit-user-select:text; user-select:text; touch-action:auto; }
+.fbi-box textarea:focus { outline:3px solid var(--fbi-accent, #c8553d); outline-offset:1px; }
+.fbi-b { display:inline-flex; align-items:center; justify-content:center; min-height:48px; min-width:48px; margin:0; padding:8px 16px; border-radius:12px;
+  border:2px solid var(--fbi-main, #2f6b4f); background:#fff; color:var(--fbi-main, #2f6b4f); font:inherit; font-weight:600; cursor:pointer; }
+.fbi-b:active { transform:scale(.97); }
+.fbi-b:focus-visible { outline:3px solid var(--fbi-accent, #c8553d); outline-offset:2px; }
+.fbi-b:disabled { opacity:.6; }
+.fbi-b.fbi-main { background:var(--fbi-main, #2f6b4f); color:#fff; }
+.fbi-box > .fbi-b { width:100%; }
+.fbi-chips { display:flex; flex-wrap:wrap; gap:8px; margin:12px 0; }
+.fbi-chips .fbi-b { padding:6px 14px; border-radius:26px; }
+.fbi-chips [aria-pressed=true] { background:var(--fbi-main, #2f6b4f); color:#fff; }
+.fbi-check { display:flex; align-items:center; gap:12px; min-height:52px; margin:0; cursor:pointer; }
+.fbi-check input { flex:none; width:30px; height:30px; margin:0; accent-color:var(--fbi-main, #2f6b4f); }
+.fbi-check span { flex:1; }
+.fbi-check img { height:84px; max-width:90px; object-fit:contain; border:2px solid #ddd6c3; border-radius:8px; }
+.fbi-box .fbi-note { color:#a3341d; font-weight:600; text-align:center; margin:8px 0; }
+.fbi-box .fbi-note:empty { display:none; }
+.fbi-box .fbi-notice { font-size:16px; margin:8px 0; }
+.fbi-go { display:grid; grid-template-columns:1fr 1.5fr; gap:10px; margin-top:8px; }
+.fbi-go .fbi-b { min-height:58px; }
+.fbi-go + .fbi-check { margin-top:14px; border-top:2px solid #eee8d8; padding-top:8px; font-size:18px; }
+.fbi-hp { position:absolute; left:-9999px; width:1px; height:1px; overflow:hidden; }
+@media (prefers-reduced-motion: reduce) { .fbi-btn, .fbi-btn svg { transition:none; animation:none !important; } }

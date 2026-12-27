@@ -5,7 +5,7 @@ set -eu
 cd "$(dirname "$0")/.."
 packages=${CARGO_HOME:-$HOME/.cargo}
 RUSTFLAGS="--remap-path-prefix=$packages=cargo --remap-path-prefix=$PWD=pocketmesh" trunk build --release --locked
-if grep --quiet --text --fixed-strings -e "$packages" -e "$PWD" -e "$HOME" dist/*; then
+if grep --quiet --recursive --text --fixed-strings -e "$packages" -e "$PWD" -e "$HOME" dist; then
   echo "dist/ still names a local folder" >&2
   exit 1
 fi

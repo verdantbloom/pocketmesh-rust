@@ -79,6 +79,9 @@ for (const p of packages) {
   }
   rows.push(`| [${p.name}](https://crates.io/crates/${p.name}) | ${p.version} | ${p.license} | ${chosen.map(([id]) => id).join(', ')} |`);
 }
+// Not from cargo: the feedback form, copied into feedback/.
+add(readFileSync(join(ROOT, 'feedback/LICENSE.txt'), 'utf8'), 'feedback-intake, the feedback form');
+add(readFileSync(join(ROOT, 'feedback/vendor/html2canvas.LICENSE.txt'), 'utf8'), 'html2canvas 1.4.1');
 if (!apache?.includes('Version 2.0, January 2004')) throw new Error('no Apache-2.0 text');
 useApache.push('the Rust standard library');
 add(
@@ -133,6 +136,9 @@ Hack, and the others are not in the build.
 | Package | Version | Offered under | Used under |
 |---|---|---|---|
 ${rows.join('\n')}
+
+Not from crates.io, in \`feedback/\`: the feedback form of feedback-intake (MIT), and html2canvas 1.4.1 (MIT), which
+makes the picture for a feedback report.
 
 Build and test tools are not shipped and not listed.
 `;

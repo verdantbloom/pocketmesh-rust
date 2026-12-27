@@ -102,4 +102,7 @@ Hack, and the others are not in the build.
 | [zerofrom](https://crates.io/crates/zerofrom) | 0.1.8 | Unicode-3.0 | Unicode-3.0 |
 | [zmij](https://crates.io/crates/zmij) | 1.0.23 | MIT | MIT |
 
+Not from crates.io, in `feedback/`: the feedback form of feedback-intake (MIT), and html2canvas 1.4.1 (MIT), which
+makes the picture for a feedback report.
+
 Build and test tools are not shipped and not listed.

@@ -14,6 +14,9 @@ use crate::{App, Inbox, IncomingFile, Platform};
 struct Log {
     downloads: Vec<(String, Vec<u8>)>,
     copy: String,
+    /// How often the feedback form was opened.
+    feedback: usize,
+    no_feedback: bool,
 }
 
 struct FakePlatform(Rc<RefCell<Log>>);
@@ -22,6 +25,11 @@ impl Platform for FakePlatform {
     fn choose_file(&self) {}
     fn download(&self, file_name: &str, _mime: &str, content: &[u8]) {
         self.0.borrow_mut().downloads.push((file_name.into(), content.into()));
+    }
+    fn open_feedback(&self) -> bool {
+        let mut log = self.0.borrow_mut();
+        log.feedback += 1;
+        !log.no_feedback
     }
     fn keep_copy(&self, text: &str, _unsaved: bool) {
         self.0.borrow_mut().copy = text.into();
@@ -35,6 +43,8 @@ struct Robot {
     log: Rc<RefCell<Log>>,
     size: egui::Vec2,
     time: f64,
+    /// Everything drawn in the last frame, as text.
+    shown: String,
     modifiers: Modifiers,
 }
 
@@ -48,7 +58,8 @@ impl Robot {
         let (inbox, log) = (Inbox::default(), Rc::default());
         let app = App::new(&ctx, FakePlatform(Rc::clone(&log)), inbox.clone());
         let size = vec2(width, height);
-        let mut robot = Self { ctx, app, inbox, log, size, time: 0.0, modifiers: Modifiers::NONE };
+        let mut robot =
+            Self { ctx, app, inbox, log, size, time: 0.0, shown: String::new(), modifiers: Modifiers::NONE };
         for _ in 0..3 {
             robot.frame(vec![]);
         }
@@ -67,6 +78,7 @@ impl Robot {
         let mut output = self.ctx.run_ui(input, |ui| app.ui(ui));
         // Nothing is painted here; egui insists on being told.
         output.textures_delta.clear();
+        self.shown = format!("{:?}", output.shapes);
     }
 
     fn at(&self, name: &str) -> Pos2 {
@@ -465,5 +477,40 @@ fn the_view_keeps_its_size_while_grabbing() {
         assert_eq!(r.app.viewport.rect, rect, "grabbing at {width}");
         r.key(Key::Enter);
         assert_eq!(r.app.viewport.rect, rect, "unsaved at {width}");
+    }
+}
+
+#[test]
+fn feedback_opens_the_form_and_can_hide_the_name() {
+    let mut r = Robot::new();
+    let text = Document::default().to_text().replace("Untitled", "Secret plans");
+    r.open(&text);
+    assert!(r.shown.contains("Secret plans"));
+    r.app.names_hidden = true;
+    r.frame(vec![]);
+    assert!(!r.shown.contains("Secret plans"));
+    r.app.names_hidden = false;
+    r.frame(vec![]);
+    assert!(r.shown.contains("Secret plans"));
+    assert!(!r.app.feedback_state().contains("Secret"), "{}", r.app.feedback_state());
+
+    r.click("Feedback");
+    assert_eq!(r.log.borrow().feedback, 1);
+    assert!(r.app.dialog.is_none());
+    r.log.borrow_mut().no_feedback = true;
+    r.click("Feedback");
+    assert!(matches!(&r.app.dialog, Some(Dialog::Notice { title, .. }) if title.contains("did not load")));
+}
+
+#[test]
+fn reported_errors_have_no_names_and_no_pieces_of_the_file() {
+    for (message, reported) in [
+        ("The result is empty.", "The result is empty."),
+        ("Feature \"secret\": the result is empty.", "Feature \"…\": the result is empty."),
+        ("\"a \"secret\" name\": not shown", "\"…\": not shown"),
+        ("\"x\" must be a list, not \"secret words that are cut...", "\"…\""),
+        ("\"x\" must be a list, not \"secret words that are cut…", "\"…\""),
+    ] {
+        assert_eq!(crate::app::without_quotes(message), reported);
     }
 }

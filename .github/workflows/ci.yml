@@ -1,0 +1,45 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      POCKETCAD_MESH_FIXTURES: ${{ github.workspace }}/pocketcad/fixtures/mesh
+      TRUNK: https://github.com/trunk-rs/trunk/releases/download/v0.22.3/trunk-x86_64-unknown-linux-gnu.tar.gz
+      TRUNK_SHA256: 755255661b7742c87dcf7f966d71c5b0b36cc45ab937305f3a5d297c46f5e797
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: app
+          persist-credentials: false
+      # The shared fixtures. Submodules are not fetched.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: verdantbloom/pocketcad
+          path: pocketcad
+          persist-credentials: false
+      # Installs the version in rust-toolchain.toml.
+      - run: rustup toolchain install
+      - run: cargo fmt --all --check
+      - run: cargo clippy --locked --workspace --all-targets -- -D warnings
+      - run: cargo clippy --locked --package pmesh-app --target wasm32-unknown-unknown -- -D warnings
+      - run: cargo test --locked --workspace
+      - run: node tools/licences.mjs --check
+      - name: Install trunk
+        run: |
+          curl --fail --silent --show-error --location --output "$RUNNER_TEMP/trunk.tar.gz" "$TRUNK"
+          echo "$TRUNK_SHA256  $RUNNER_TEMP/trunk.tar.gz" | sha256sum --check
+          tar --extract --gzip --file "$RUNNER_TEMP/trunk.tar.gz" --directory "$RUNNER_TEMP" trunk
+      - run: PATH="$RUNNER_TEMP:$PATH" tools/release.sh

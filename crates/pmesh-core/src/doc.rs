@@ -135,6 +135,16 @@ impl Document {
         &self.name
     }
 
+    /// The unit to show and type lengths in, and its size in millimetres.
+    pub fn unit(&self) -> (&'static str, f64) {
+        match self.fields.get("displayUnit").and_then(Value::as_str) {
+            Some("cm") => ("cm", 10.0),
+            Some("m") => ("m", 1000.0),
+            Some("in") => ("in", 25.4),
+            _ => ("mm", 1.0),
+        }
+    }
+
     pub fn materials(&self) -> &[Material] {
         &self.materials
     }
@@ -150,6 +160,15 @@ impl Document {
     /// The mesh of an object before its modifiers.
     pub fn mesh_of(&self, object: usize) -> Option<&MeshData> {
         Some(&self.meshes[self.objects.get(object)?.mesh?].data)
+    }
+
+    /// Whether both show the same. Compares meshes by address: quick, and never wrongly true.
+    pub fn is_same(&self, other: &Self) -> bool {
+        Arc::ptr_eq(&self.fields, &other.fields)
+            && Arc::ptr_eq(&self.materials, &other.materials)
+            && self.objects == other.objects
+            && self.meshes.len() == other.meshes.len()
+            && self.meshes.iter().zip(&other.meshes).all(|(a, b)| a.data.is_same(&b.data))
     }
 
     pub fn set_mesh(&mut self, mesh: usize, data: MeshData) {

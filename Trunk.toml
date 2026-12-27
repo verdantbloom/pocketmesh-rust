@@ -1,0 +1,11 @@
+trunk-version = "^0.22.3"
+
+[build]
+# Relative addresses, so that dist/ works from any folder of a static server.
+public_url = "./"
+# Instead of a script inside the page, which a strict content security policy forbids.
+pattern_script = '<script type="module" src="{base}start.js" data-js="{base}{js}" data-wasm="{base}{wasm}"></script>'
+
+[tools]
+wasm_bindgen = "0.2.130"
+wasm_opt = "version_131"
